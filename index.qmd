@@ -1,0 +1,629 @@
+---
+title: "What's Inside: College Students' Fears and Phobias"
+subtitle: "A dashboard for identifying student support needs"
+format:
+  dashboard:
+    theme: sandstone
+    orientation: rows
+    embed-resources: true
+resources:
+  - responses.csv
+---
+
+```{=html}
+<style>
+  @import url('[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap)');
+
+  body, .quarto-dashboard {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    background: #F7F3EC !important;
+    color: #3A322C !important;
+  }
+
+  .navbar, header.quarto-dashboard-header, .navbar.bg-primary, .navbar.bg-dark {
+    background-color: #FCF9F4 !important;
+    background: #FCF9F4 !important;
+    border-bottom: 1px solid #DFD4C4 !important;
+    box-shadow: 0 2px 10px rgba(58, 50, 44, 0.05);
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+
+  .navbar-title, .navbar-brand, .quarto-dashboard-header .navbar-title {
+    font-weight: 700 !important;
+    font-size: 1.08rem !important;
+    letter-spacing: 0.1px;
+    color: #3A322C !important;
+  }
+
+  .navbar-subtitle, .quarto-dashboard-header .navbar-subtitle {
+    font-size: 0.82rem !important;
+    color: #6B5E52 !important;
+    font-weight: 500 !important;
+    display: block !important;
+  }
+
+  .navbar-nav .nav-link, .navbar .nav-item > a, .quarto-dashboard-header a.nav-link {
+    color: #4A3F35 !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+    padding: 8px 14px !important;
+    border-radius: 8px !important;
+    margin: 0 2px !important;
+  }
+
+  .navbar-nav .nav-link:hover, .navbar .nav-item > a:hover {
+    background-color: #EFE8DC !important;
+    color: #2C241E !important;
+  }
+
+  .navbar-nav .nav-link.active, .navbar .nav-item > a.active {
+    background-color: #7D624B !important;
+    color: #FCF9F4 !important;
+    font-weight: 600 !important;
+  }
+
+  .sidebar {
+    background: #F2ECE1 !important;
+    border-right: 1px solid #E6DDD0 !important;
+    padding: 18px 18px !important;
+    min-width: 300px !important;
+    width: 315px !important;
+  }
+
+  @media (max-width: 992px) {
+    .sidebar {
+      width: 100% !important;
+      min-width: 100% !important;
+      border-right: none !important;
+      border-bottom: 1px solid #E6DDD0 !important;
+    }
+  }
+
+  .sidebar h3 {
+    font-size: 0.75rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: #6B5E52 !important;
+    font-weight: 700 !important;
+    margin-bottom: 12px !important;
+  }
+
+  .sidebar form, .sidebar .observablehq {
+    margin-bottom: 10px !important;
+  }
+
+  .card {
+    background: #FCF9F4 !important;
+    border: 1px solid #E6DDD0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 3px 14px rgba(58, 50, 44, 0.04);
+  }
+
+  .card-header {
+    background: transparent !important;
+    border-bottom: 1px solid #EFE8DC !important;
+    font-weight: 600 !important;
+    font-size: 0.88rem !important;
+    color: #4A3F35 !important;
+  }
+
+  select, input[type="range"] {
+    accent-color: #7D624B;
+  }
+</style>
+```
+
+# Home: Support Needs Explorer
+
+## {.sidebar width="315px"}
+
+### 1. Student Subgroup Filters
+```{ojs}
+viewof selected_gender = Inputs.select(
+  ["All", "Female", "Male"],
+  {label: "Gender:", value: "All"}
+)
+
+viewof selected_fear_tier = Inputs.select(
+  ["All", "Low Fear (1.0–2.2)", "Moderate Fear (2.3–3.2)", "High Fear (3.3–5.0)"],
+  {label: "Overall Intensity:", value: "All"}
+)
+
+viewof age_range = Inputs.range(
+  [15, 30],
+  {step: 1, value: 30, label: "Max Age:"}
+)
+```
+
+---
+
+### 2. Interactive Fear Self-Check
+Rate your intensity (1 = Not Afraid, 5 = Terrified):
+```{ojs}
+viewof my_spiders = Inputs.range([1, 5], {step: 1, value: 4, label: "Spiders:"})
+viewof my_speaking = Inputs.range([1, 5], {step: 1, value: 4, label: "Public Speaking:"})
+viewof my_heights = Inputs.range([1, 5], {step: 1, value: 2, label: "Heights:"})
+```
+
+```{ojs}
+//| output: false
+archetype = {
+  const avg = (my_spiders + my_speaking + my_heights) / 3;
+  if (avg <= 2.0) return {
+    name: "Low-Sensitivity Profile",
+    badge: "MINIMAL SUPPORT NEED",
+    accent: "#6B8273",
+    desc: "Low self-reported fear across social and environmental triggers."
+  };
+  if (my_speaking >= 4 && my_spiders <= 2 && my_heights <= 2) return {
+    name: "Stage-Fright Profile",
+    badge: "ACADEMIC SPEAKING FOCUS",
+    accent: "#B06D58",
+    desc: "Calm around physical hazards, heightened sensitivity to public speaking."
+  };
+  if ((my_spiders >= 4 || my_heights >= 4) && my_speaking <= 2) return {
+    name: "Environmental & Animal Profile",
+    badge: "SITUATIONAL ALERTNESS",
+    accent: "#9E825C",
+    desc: "Comfortable speaking in public, sharply alert to physical threats."
+  };
+  return {
+    name: "Multi-Trigger Profile",
+    badge: "HIGH SUPPORT PRIORITY",
+    accent: "#7D624B",
+    desc: "Elevated fear responses across both social and physical domains."
+  };
+}
+
+peer_match_pct = {
+  if (students.length === 0) return "0.0";
+  const matches = students.filter(d =>
+    Math.abs(d.Spiders - my_spiders) <= 1 &&
+    Math.abs(d["Fear of public speaking"] - my_speaking) <= 1 &&
+    Math.abs(d.Heights - my_heights) <= 1
+  );
+  return ((matches.length / students.length) * 100).toFixed(1);
+}
+```
+
+```{ojs}
+html`<div style="background: #FCF9F4; border: 1px solid #DFD4C4; border-left: 4px solid ${archetype.accent}; border-radius: 10px; padding: 14px; margin-top: 10px;">
+  <span style="display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.7px; color: ${archetype.accent}; background: #F2ECE1; padding: 3px 8px; border-radius: 999px;">${archetype.badge}</span>
+  <div style="font-size: 1rem; font-weight: 700; color: #3A322C; margin: 7px 0 4px 0;">${archetype.name}</div>
+  <div style="font-size: 0.79rem; color: #5C5046; line-height: 1.45;">${archetype.desc}</div>
+  <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #EFE8DC; font-size: 0.79rem; color: #4A3F35;">
+    <strong style="color: ${archetype.accent};">${peer_match_pct}%</strong> of matched peers share this pattern.
+  </div>
+</div>`
+```
+
+```{ojs}
+//| output: false
+raw_csv = {
+  try {
+    return await FileAttachment("responses.csv").csv({typed: true});
+  } catch (e) {
+    return await d3.csv("./responses.csv", d3.autoType);
+  }
+}
+
+fears_list = [
+  "Flying", "Storm", "Darkness", "Heights", "Spiders",
+  "Snakes", "Rats", "Ageing", "Dangerous dogs", "Fear of public speaking"
+]
+
+normalized_csv = raw_csv.map(row => {
+  const cleanRow = {};
+  for (const [k, v] of Object.entries(row)) {
+    cleanRow[k.trim()] = v;
+  }
+  return cleanRow;
+})
+
+clean_students = normalized_csv
+  .filter(d =>
+    d.Gender != null && String(d.Gender).trim() !== "" &&
+    d.Age != null && d.Age !== "" && !isNaN(Number(d.Age)) &&
+    fears_list.every(f => d[f] != null && d[f] !== "" && !isNaN(Number(d[f])))
+  )
+  .map(d => {
+    const gRaw = String(d.Gender).trim().toLowerCase();
+    const genderClean = gRaw === "female" ? "Female" : gRaw === "male" ? "Male" : "Other";
+    const numericFears = {};
+    for (const f of fears_list) {
+      numericFears[f] = Number(d[f]);
+    }
+    const meanFear = +d3.mean(fears_list, f => numericFears[f]).toFixed(2);
+    const fearTier = meanFear <= 2.2 ? "Low Fear (1.0–2.2)" :
+                     meanFear <= 3.2 ? "Moderate Fear (2.3–3.2)" : "High Fear (3.3–5.0)";
+    const severeCount = fears_list.filter(f => numericFears[f] >= 4).length;
+    return {
+      ...d,
+      ...numericFears,
+      Age: Number(d.Age),
+      GenderClean: genderClean,
+      Fear_Tier: fearTier,
+      Severe_Count: severeCount,
+      Overall_Fear_Score: meanFear
+    };
+  })
+
+students = clean_students.filter(d =>
+  (selected_gender === "All" || d.GenderClean === selected_gender) &&
+  (selected_fear_tier === "All" || d.Fear_Tier === selected_fear_tier) &&
+  d.Age <= age_range
+)
+
+fears = students.flatMap(d =>
+  fears_list.map(f => ({
+    Fear: f === "Fear of public speaking" ? "Public Speaking" : f,
+    Category: ["Public Speaking", "Ageing"].includes(f === "Fear of public speaking" ? "Public Speaking" : f)
+      ? "Social & Existential"
+      : ["Spiders", "Snakes", "Rats", "Dangerous dogs"].includes(f)
+      ? "Animal & Evolutionary"
+      : "Environmental & Heights",
+    Rating: d[f],
+    GenderClean: d.GenderClean
+  }))
+)
+
+fear_stats = d3.rollups(
+  fears,
+  v => ({
+    avg: d3.mean(v, d => d.Rating),
+    high_pct: d3.mean(v, d => d.Rating >= 4 ? 1 : 0) * 100,
+    cat: v[0].Category
+  }),
+  d => d.Fear
+).map(([Fear, stats]) => ({
+  Fear,
+  Category: stats.cat,
+  avg: +stats.avg.toFixed(2),
+  high_pct: +stats.high_pct.toFixed(1)
+})).sort((a, b) => b.avg - a.avg)
+
+top_fear_obj = fear_stats.length > 0 ? fear_stats[0] : {Fear: "No Match", avg: 0, high_pct: 0}
+avg_overall_fear = students.length > 0 ? d3.mean(students, d => d.Overall_Fear_Score).toFixed(2) : "0.00"
+high_ps_pct = students.length > 0 ? (d3.mean(students, d => d["Fear of public speaking"] >= 4 ? 1 : 0) * 100).toFixed(1) : "0.0"
+multi_phobia_pct = students.length > 0 ? (d3.mean(students, d => d.Severe_Count >= 3 ? 1 : 0) * 100).toFixed(1) : "0.0"
+```
+
+## Row {height="22%"}
+
+### Column {width="25%"}
+
+```{ojs}
+html`<div style="background: #FCF9F4; border: 1px solid #E6DDD0; border-top: 3px solid #7D624B; padding: 14px 16px; border-radius: 12px; height: 100%;">
+  <div style="font-size: 0.68rem; color: #7A6C5F; font-weight: 700; letter-spacing: 0.7px;">SAMPLE SIZE</div>
+  <div style="font-size: 1.85rem; font-weight: 700; color: #3A322C; margin-top: 4px;">${students.length.toLocaleString()}</div>
+  <div style="font-size: 0.74rem; color: #7A6C5F;">Young adult respondents</div>
+</div>`
+```
+
+### Column {width="25%"}
+
+```{ojs}
+html`<div style="background: #FCF9F4; border: 1px solid #E6DDD0; border-top: 3px solid #B06D58; padding: 14px 16px; border-radius: 12px; height: 100%;">
+  <div style="font-size: 0.68rem; color: #945744; font-weight: 700; letter-spacing: 0.7px;">HIGHEST-RATED FEAR</div>
+  <div style="font-size: 1.45rem; font-weight: 700; color: #3A322C; margin-top: 6px;">${top_fear_obj.Fear}</div>
+  <div style="font-size: 0.74rem; color: #945744;">Mean: ${top_fear_obj.avg} / 5 (${top_fear_obj.high_pct}% severe)</div>
+</div>`
+```
+
+### Column {width="25%"}
+
+```{ojs}
+html`<div style="background: #FCF9F4; border: 1px solid #E6DDD0; border-top: 3px solid #B58E58; padding: 14px 16px; border-radius: 12px; height: 100%;">
+  <div style="font-size: 0.68rem; color: #8C6D3F; font-weight: 700; letter-spacing: 0.7px;">SEVERE STAGE FRIGHT</div>
+  <div style="font-size: 1.85rem; font-weight: 700; color: #3A322C; margin-top: 4px;">${high_ps_pct}%</div>
+  <div style="font-size: 0.74rem; color: #7A6C5F;">Rate public speaking 4 or 5</div>
+</div>`
+```
+
+### Column {width="25%"}
+
+```{ojs}
+html`<div style="background: #FCF9F4; border: 1px solid #E6DDD0; border-top: 3px solid #6B8273; padding: 14px 16px; border-radius: 12px; height: 100%;">
+  <div style="font-size: 0.68rem; color: #54695B; font-weight: 700; letter-spacing: 0.7px;">MULTI-PHOBIA BURDEN</div>
+  <div style="font-size: 1.85rem; font-weight: 700; color: #3A322C; margin-top: 4px;">${multi_phobia_pct}%</div>
+  <div style="font-size: 0.74rem; color: #7A6C5F;">Carry ≥3 severe fears (Index: ${avg_overall_fear}/5)</div>
+</div>`
+```
+
+## Row {height="78%"}
+
+### Column {width="56%"}
+
+```{ojs}
+//| title: "Phobia Intensity & Severe Prevalence by Trigger (Mean Score + % Rating 4–5)"
+Plot.plot({
+  width: 650,
+  height: 440,
+  marginLeft: 135,
+  marginRight: 118,
+  style: {background: "transparent", color: "#4A3F35", fontFamily: "Inter, sans-serif", fontSize: "12.5px"},
+  x: {domain: [0, 5], label: "Mean Fear Rating (1 = Not Afraid, 5 = Very Afraid)", grid: true},
+  y: {label: null, padding: 0.28},
+  color: {
+    legend: true,
+    domain: ["Social & Existential", "Animal & Evolutionary", "Environmental & Heights"],
+    range: ["#B06D58", "#B58E58", "#6B8273"]
+  },
+  marks: [
+    Plot.barX(fear_stats, {
+      x: "avg",
+      y: "Fear",
+      fill: "Category",
+      rx: 5,
+      sort: {y: "-x"},
+      tip: true,
+      title: d => `${d.Fear} (${d.Category})\nMean Score: ${d.avg} / 5\nSevere Prevalence (4–5): ${d.high_pct}%`
+    }),
+    Plot.text(fear_stats, {
+      x: "avg",
+      y: "Fear",
+      text: d => `${d.avg.toFixed(2)}  (${d.high_pct}% severe)`,
+      textAnchor: "start",
+      dx: 8,
+      fill: "#3A322C",
+      fontSize: 11.5,
+      fontWeight: "600"
+    })
+  ]
+})
+```
+
+### Column {width="44%"}
+
+```{ojs}
+//| output: false
+severe_dist = d3.rollups(
+  students,
+  v => v.length,
+  d => d.Severe_Count
+).map(([count, n]) => ({
+  count,
+  label: `${count}`,
+  students: n,
+  pct: students.length > 0 ? +((n / students.length) * 100).toFixed(1) : 0
+})).sort((a, b) => a.count - b.count)
+
+max_severe_y = Math.max(10, (d3.max(severe_dist, d => d.students) || 0) * 1.15)
+```
+
+```{ojs}
+//| title: "Multi-Phobia Burden: Number of Severe Fears (Score ≥ 4) per Student"
+Plot.plot({
+  width: 500,
+  height: 440,
+  marginLeft: 52,
+  marginTop: 28,
+  marginBottom: 46,
+  style: {background: "transparent", color: "#4A3F35", fontFamily: "Inter, sans-serif", fontSize: "12px"},
+  y: {domain: [0, max_severe_y], label: "Number of Students", grid: true},
+  x: {label: "Severe Fears per Student (0 to 10)", domain: severe_dist.map(d => d.label)},
+  marks: [
+    Plot.barY(severe_dist, {
+      x: "label",
+      y: "students",
+      fill: d => d.count >= 3 ? "#8C6D53" : "#C9B9A3",
+      rx: 5,
+      tip: true,
+      title: d => `${d.count} severe fear(s): ${d.students} students (${d.pct}%)`
+    }),
+    Plot.text(severe_dist, {
+      x: "label",
+      y: "students",
+      text: d => d.pct >= 3 ? `${d.pct}%` : "",
+      dy: -8,
+      fill: "#3A322C",
+      fontSize: 11,
+      fontWeight: "600"
+    })
+  ]
+})
+```
+
+# Demographic & Correlation Analysis
+
+## Row {height="100%"}
+
+### Column {width="48%"}
+
+```{ojs}
+//| output: false
+gender_comp = {
+  const valid = clean_students.flatMap(d =>
+    (d.GenderClean === "Female" || d.GenderClean === "Male")
+      ? fears_list.map(f => ({
+          Fear: f === "Fear of public speaking" ? "Public Speaking" : f,
+          Gender: d.GenderClean,
+          Rating: d[f]
+        }))
+      : []
+  );
+  return d3.rollups(
+    valid,
+    v => +d3.mean(v, d => d.Rating).toFixed(2),
+    d => d.Fear,
+    d => d.Gender
+  ).flatMap(([Fear, genders]) => genders.map(([Gender, Score]) => ({Fear, Gender, Score})));
+}
+
+gender_links = d3.rollups(
+  gender_comp,
+  v => ({
+    Female: v.find(d => d.Gender === "Female")?.Score ?? 0,
+    Male: v.find(d => d.Gender === "Male")?.Score ?? 0
+  }),
+  d => d.Fear
+).map(([Fear, s]) => ({Fear, gap: +(s.Female - s.Male).toFixed(2), ...s}))
+ .sort((a, b) => b.gap - a.gap)
+```
+
+```{ojs}
+//| title: "Gender Phobia Gap: Female vs. Male Mean Fear Scores"
+Plot.plot({
+  width: 560,
+  height: 490,
+  marginLeft: 135,
+  marginRight: 30,
+  style: {background: "transparent", color: "#4A3F35", fontFamily: "Inter, sans-serif", fontSize: "12.5px"},
+  x: {domain: [1, 4.5], label: "Average Fear Score (1 = Low, 5 = High)", grid: true},
+  y: {label: null, domain: gender_links.map(d => d.Fear), padding: 0.25},
+  color: {legend: true, domain: ["Female", "Male"], range: ["#B06D58", "#6B8273"]},
+  marks: [
+    Plot.link(gender_links, {
+      x1: "Male",
+      x2: "Female",
+      y1: "Fear",
+      y2: "Fear",
+      stroke: "#D8CEC0",
+      strokeWidth: 3.5
+    }),
+    Plot.dot(gender_comp, {
+      x: "Score",
+      y: "Fear",
+      fill: "Gender",
+      r: 8.5,
+      stroke: "#FCF9F4",
+      strokeWidth: 2,
+      tip: true,
+      title: d => `${d.Fear} (${d.Gender}): ${d.Score} / 5`
+    })
+  ]
+})
+```
+
+### Column {width="52%"}
+
+```{ojs}
+//| output: false
+corr_matrix = {
+  const labels = fears_list.map(f => f === "Fear of public speaking" ? "Public Speaking" : f);
+  const rows = [];
+  for (let i = 0; i < fears_list.length; i++) {
+    for (let j = 0; j < fears_list.length; j++) {
+      const f1 = fears_list[i];
+      const f2 = fears_list[j];
+      const x = clean_students.map(d => d[f1]);
+      const y = clean_students.map(d => d[f2]);
+      const mx = d3.mean(x), my = d3.mean(y);
+      const num = d3.sum(x.map((xi, k) => (xi - mx) * (y[k] - my)));
+      const den = Math.sqrt(d3.sum(x.map(xi => (xi - mx) ** 2)) * d3.sum(y.map(yi => (yi - my) ** 2)));
+      const r = den === 0 ? 0 : +(num / den).toFixed(2);
+      rows.push({Fear1: labels[i], Fear2: labels[j], r});
+    }
+  }
+  return rows;
+}
+```
+
+```{ojs}
+//| title: "Phobia Co-Occurrence: Pearson Correlation Matrix (r)"
+Plot.plot({
+  width: 600,
+  height: 490,
+  marginLeft: 130,
+  marginBottom: 95,
+  style: {background: "transparent", color: "#4A3F35", fontFamily: "Inter, sans-serif", fontSize: "11px"},
+  x: {label: null, tickRotate: -35},
+  y: {label: null},
+  color: {
+    type: "linear",
+    domain: [0, 0.5, 1],
+    range: ["#F7F3EC", "#D4B895", "#7D624B"],
+    legend: true,
+    label: "Correlation (r)"
+  },
+  marks: [
+    Plot.cell(corr_matrix, {
+      x: "Fear1",
+      y: "Fear2",
+      fill: "r",
+      inset: 2,
+      rx: 4,
+      tip: true,
+      title: d => `${d.Fear1} × ${d.Fear2}\nPearson r = ${d.r}`
+    }),
+    Plot.text(corr_matrix, {
+      x: "Fear1",
+      y: "Fear2",
+      text: d => d.r.toFixed(2),
+      fill: d => d.r > 0.55 ? "#FCF9F4" : "#3A322C",
+      fontSize: 10,
+      fontWeight: "600"
+    })
+  ]
+})
+```
+
+# About: Problem, Insights & Recommendations
+
+## Row {height="50%"}
+
+### Column {width="50%"}
+
+```{ojs}
+html`<div style="padding: 8px 6px; line-height: 1.65; color: #3A322C; font-size: 0.9rem;">
+  <h4 style="color: #5C4938; font-weight: 700; margin-top: 0;">1. Why This Matters</h4>
+  <p style="color: #4A3F35; margin-bottom: 14px;">
+    In college, students deal with everyday fears—from speaking in front of a class to environmental triggers—that can hold back participation and personal well-being. The challenge is that campus support usually treats student anxiety as one broad issue rather than looking at which specific fears are most common or how they stack up. We built this dashboard to answer a practical question: <em>Which fears may affect students' learning and well-being, and where should campus support go?</em>
+  </p>
+  <h4 style="color: #5C4938; font-weight: 700; margin-top: 0;">2. Who Can Use This</h4>
+  <p style="color: #4A3F35; margin-bottom: 0;">
+    <strong>Guidance counselors and student affairs</strong> can check the multi-phobia counts and gender differences to see which groups carry the heaviest fear load. <strong>Faculty</strong> can look at the stage-fright numbers when planning oral reports or class discussions, and <strong>students</strong> can test their own fear profile in the sidebar to see how they compare with peers.
+  </p>
+</div>`
+```
+
+### Column {width="50%"}
+
+```{ojs}
+html`<div style="padding: 8px 6px; line-height: 1.65; color: #3A322C; font-size: 0.9rem;">
+  <h4 style="color: #5C4938; font-weight: 700; margin-top: 0;">3. What the Data Shows</h4>
+  <p style="color: #4A3F35; margin-bottom: 10px;">
+    Nearly three out of ten students (<strong>28.9%</strong>) rate public speaking at a 4 or 5, making stage fright the most common academic-related barrier in the survey.
+  </p>
+  <p style="color: #4A3F35; margin-bottom: 10px;">
+    Almost half of the cohort (<strong>45.8%</strong>) report three or more severe fears at once. Instead of dealing with a single isolated trigger, a large portion of students carry overlapping fears across multiple areas.
+  </p>
+  <p style="color: #4A3F35; margin-bottom: 0;">
+    Animal fears like snakes, spiders, and rats have the highest average intensity scores and strongly correlate with weather triggers such as storms and darkness. Public speaking stands apart with low correlation to physical phobias, and female students report noticeably higher scores across almost every item.
+  </p>
+</div>`
+```
+
+## Row {height="50%"}
+
+### Column {width="55%"}
+
+```{ojs}
+html`<div style="padding: 8px 6px; line-height: 1.65; color: #3A322C; font-size: 0.9rem;">
+  <h4 style="color: #54695B; font-weight: 700; margin-top: 0;">4. Practical Next Steps</h4>
+  <p style="color: #4A3F35; margin-bottom: 10px;">
+    Because <strong>28.9%</strong> of students struggle with severe stage fright—and speaking anxiety behaves differently from physical phobias—student affairs and faculty should run dedicated public speaking workshops and allow smaller practice presentations before major graded speeches.
+  </p>
+  <p style="color: #4A3F35; margin-bottom: 10px;">
+    With <strong>45.8%</strong> of respondents reporting three or more severe fears, guidance offices should offer voluntary screening and direct counseling referrals for students dealing with multiple overlapping anxieties.
+  </p>
+  <p style="color: #4A3F35; margin-bottom: 0;">
+    Campus wellness campaigns should also include targeted outreach and peer-support groups tailored to female students, who consistently report higher fear sensitivity across the survey.
+  </p>
+</div>`
+```
+
+### Column {width="45%"}
+
+```{ojs}
+html`<div style="padding: 8px 6px; line-height: 1.65; color: #3A322C; font-size: 0.9rem;">
+  <h4 style="color: #54695B; font-weight: 700; margin-top: 0;">5. Data Source & Ethics Note</h4>
+  <p style="margin-bottom: 10px; color: #4A3F35;">
+    This dashboard uses secondary data from the <em>Young People Survey</em> (<code>responses.csv</code>), originally collected by students at the Faculty of Social and Economic Sciences, Comenius University in Bratislava (2013) and shared publicly on Kaggle. Out of 1,010 raw responses, we kept 978 complete records covering age, gender, and 10 phobia items rated from 1 (<em>Not afraid at all</em>) to 5 (<em>Very afraid</em>).
+  </p>
+  <p style="margin-bottom: 0; font-size: 0.84rem; color: #6B5E52;">
+    All responses are anonymous and self-reported. A high score reflects personal discomfort and potential support needs—it is not a clinical diagnosis.
+  </p>
+</div>`
+```
